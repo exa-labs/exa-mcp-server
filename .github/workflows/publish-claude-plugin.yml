@@ -73,6 +73,11 @@ jobs:
           set -euo pipefail
 
           tree="$(git rev-parse "HEAD:plugins/exa")"
+          if [[ "$(git cat-file -t "${tree}:README.md" 2>/dev/null)" != "blob" ]]; then
+            echo "::error file=plugins/exa/README.md::The Claude plugin publish tree must contain README.md."
+            exit 1
+          fi
+
           parent_args=()
           if git ls-remote --exit-code --heads origin "${BRANCH}" > /dev/null; then
             git fetch --depth=1 origin "${BRANCH}"
