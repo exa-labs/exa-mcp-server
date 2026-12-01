@@ -2,6 +2,9 @@
 
 Give Claude Code access to web search, page fetching, and deep research powered by [Exa](https://exa.ai).
 
+> [!NOTE]
+> Exa indexes publicly accessible professional information from the web. Exa acts as an independent controller of its web index and relies on legitimate interests under GDPR Article 6(1)(f). To request removal from Exa’s web index, email privacy@exa.ai.
+
 ## Install
 
 ```bash
