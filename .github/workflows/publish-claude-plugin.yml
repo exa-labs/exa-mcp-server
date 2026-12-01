@@ -82,6 +82,33 @@ jobs:
           if git ls-remote --exit-code --heads origin "${BRANCH}" > /dev/null; then
             git fetch --depth=1 origin "${BRANCH}"
             parent="$(git rev-parse FETCH_HEAD)"
+            # Keep the branch-owned privacy note when refreshing the plugin README.
+            privacy_note=""
+            if git cat-file -e "${parent}:README.md" 2>/dev/null; then
+              privacy_note="$(git show "${parent}:README.md" 2>/dev/null | awk '
+              /^> \[!NOTE\]$/ { header = $0; next }
+              header && /^> Exa indexes publicly accessible professional information from the web\./ {
+                print header
+                print
+              }
+              { header = "" }
+              ')"
+            fi
+            if [[ -n "${privacy_note}" ]]; then
+              temp_dir="$(mktemp -d)"
+              trap 'rm -rf "${temp_dir}"' EXIT
+              git show "${tree}:README.md" | PRIVACY_NOTE="${privacy_note}" awk '
+                /^## Install$/ { print ENVIRON["PRIVACY_NOTE"]; print ""; inserted++ }
+                { print }
+                END { if (inserted != 1) exit 1 }
+              ' > "${temp_dir}/README.md"
+              readme="$(git hash-object -w "${temp_dir}/README.md")"
+              export GIT_INDEX_FILE="${temp_dir}/index"
+              git read-tree "${tree}"
+              git update-index --cacheinfo "100644,${readme},README.md"
+              tree="$(git write-tree)"
+              unset GIT_INDEX_FILE
+            fi
             if [[ "$(git rev-parse "${parent}^{tree}")" == "${tree}" ]]; then
               echo "${BRANCH} already matches plugins/exa at ${GITHUB_SHA}." | tee -a "${GITHUB_STEP_SUMMARY}"
               exit 0
