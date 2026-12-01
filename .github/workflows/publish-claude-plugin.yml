@@ -98,8 +98,12 @@ jobs:
               temp_dir="$(mktemp -d)"
               trap 'rm -rf "${temp_dir}"' EXIT
               git show "${tree}:README.md" | PRIVACY_NOTE="${privacy_note}" awk '
-                /^## Install$/ { print ENVIRON["PRIVACY_NOTE"]; print ""; inserted++ }
                 { print }
+                /^\[Documentation\]\(.*\) · \[Get an API key\]\(.*\)$/ {
+                  print ""
+                  print ENVIRON["PRIVACY_NOTE"]
+                  inserted++
+                }
                 END { if (inserted != 1) exit 1 }
               ' > "${temp_dir}/README.md"
               readme="$(git hash-object -w "${temp_dir}/README.md")"
