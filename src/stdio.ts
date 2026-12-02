@@ -49,7 +49,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     websiteUrl: "https://exa.ai",
     icons: [
       {
-        src: "https://exa.ai/images/logo/exa-logomark-blue.svg",
+        src: "https://exa.ai/icon.svg",
         mimeType: "image/svg+xml",
         sizes: ["any"],
       },
