@@ -579,7 +579,7 @@ function createHandler(config: McpConfig) {
         websiteUrl: "https://exa.ai",
         icons: [
           {
-            src: "https://exa.ai/images/logo/exa-logomark-blue.svg",
+            src: "https://exa.ai/icon.svg",
             mimeType: "image/svg+xml",
             sizes: ["any"],
           },
