@@ -166,6 +166,64 @@ describe("exaResponseSanitizer", () => {
     expect(sanitizeSearchWarnings([])).toBeUndefined();
   });
 
+  it("keeps well-formed decisions answers and drops malformed ones", () => {
+    const sanitized = sanitizeSearchResponse({
+      results: [{ url: "https://example.com" }],
+      decisions: {
+        answers: {
+          funding_stage: {
+            type: "choice",
+            choice: "early",
+            probabilities: { seed: 0.03, early: 0.88, bogus: "high" },
+            confidence: 0.88,
+            requestTags: ["hidden"],
+          },
+          expanding_sales: { type: "noul", noul: 0.91 },
+          ai_focus: {
+            type: "score",
+            score: 2.4,
+            legend: { "0": "Not mentioned", "3": "Core", bad: 4 },
+            probabilities: { "2": 0.44, "3": 0.48 },
+            confidence: 0.79,
+          },
+          unanswered: { type: "refusal" },
+          future_shape: { type: "verdict", verdict: "yes", requestTags: ["hidden"] },
+          typeless: { choice: "early" },
+          not_an_answer: "early",
+        },
+      },
+    });
+
+    expect(sanitized.decisions).toEqual({
+      answers: {
+        funding_stage: {
+          type: "choice",
+          choice: "early",
+          probabilities: { seed: 0.03, early: 0.88 },
+          confidence: 0.88,
+        },
+        expanding_sales: { type: "noul", noul: 0.91 },
+        ai_focus: {
+          type: "score",
+          score: 2.4,
+          legend: { "0": "Not mentioned", "3": "Core" },
+          probabilities: { "2": 0.44, "3": 0.48 },
+          confidence: 0.79,
+        },
+        unanswered: { type: "refusal" },
+        future_shape: { type: "verdict", verdict: "yes" },
+      },
+    });
+  });
+
+  it("leaves decisions out when the response carries no answers", () => {
+    expect(sanitizeSearchResponse({ results: [], decisions: {} }).decisions).toBeUndefined();
+    expect(
+      sanitizeSearchResponse({ results: [], decisions: { answers: {} } }).decisions,
+    ).toBeUndefined();
+    expect(sanitizeSearchResponse({ results: [] }).decisions).toBeUndefined();
+  });
+
   it("leaves notices and warnings out of sanitized search responses", () => {
     const notes = {
       warnings: [{ code: "IGNORED_FIELD", path: "/startCrawlDate", message: "Ignored." }],

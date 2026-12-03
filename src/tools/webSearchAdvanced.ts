@@ -36,6 +36,7 @@ const LITE_REQUEST_FIELDS: ReadonlySet<string> = new Set([
   "endPublishedDate",
   "userLocation",
   "moderation",
+  "decisions",
 ]);
 
 /** `contents` options the `lite` search type serves, each with all of its own options. */
@@ -140,6 +141,203 @@ function liteRefusal(parameters: readonly string[]) {
   };
 }
 
+/** Whether `value` is a plain object (not null, not an array). */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The `decisions` parameter, validated against the limits the Decisions API
+ * sets (https://exa.ai/docs/search/decisions): 1 to 100 questions, names of
+ * 1 to 64 letters, digits, underscores or hyphens, 2 to 255 options per
+ * `choice` question, 2 to 10 levels per `score` question, and the 5,000 /
+ * 15,000 character budgets on a question and on all questions together.
+ */
+const decisionQuestionSchema = z
+  .object({
+    type: z.enum(["noul", "choice", "score"]),
+    instructions: z.string().min(1),
+    criteria: z.union([z.record(z.string().nullable()), z.array(z.string())]).optional(),
+  })
+  .superRefine((question, ctx) => {
+    if (question.type === "choice") {
+      if (!isRecord(question.criteria)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "choice questions need criteria: an object mapping each option to when it applies",
+        });
+      } else {
+        const options = Object.keys(question.criteria);
+        if (options.length < 2 || options.length > 255) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "choice questions need 2 to 255 options in criteria",
+          });
+        }
+      }
+    }
+    if (question.type === "score") {
+      if (
+        !Array.isArray(question.criteria) ||
+        question.criteria.length < 2 ||
+        question.criteria.length > 10
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "score questions need criteria: an array of 2 to 10 level labels, lowest first",
+        });
+      }
+    }
+    if (question.type === "noul" && question.criteria !== undefined) {
+      if (
+        !isRecord(question.criteria) ||
+        Object.keys(question.criteria).some((key) => key !== "true" && key !== "false")
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "noul criteria, when set, is an object with only true and false keys",
+        });
+      }
+    }
+  });
+
+function decisionCriteriaLength(criteria: Record<string, string | null> | string[]): number {
+  if (Array.isArray(criteria)) {
+    return criteria.reduce((total, level) => total + level.length, 0);
+  }
+  return Object.entries(criteria).reduce(
+    (total, [option, description]) => total + option.length + (description ?? "").length,
+    0,
+  );
+}
+
+export const decisionsSchema = z
+  .object({
+    questions: z.record(decisionQuestionSchema),
+    decisionPrompt: z.string().max(5000).optional(),
+  })
+  .superRefine((decisions, ctx) => {
+    const entries = Object.entries(decisions.questions);
+    if (entries.length < 1 || entries.length > 100) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "decisions needs 1 to 100 questions",
+      });
+    }
+    for (const [name] of entries) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `question names are 1 to 64 letters, digits, underscores or hyphens: "${name}"`,
+        });
+      }
+    }
+    let total = 0;
+    for (const [name, question] of entries) {
+      const length =
+        name.length +
+        question.instructions.length +
+        (question.criteria === undefined ? 0 : decisionCriteriaLength(question.criteria));
+      if (length > 5000) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `question "${name}" exceeds the 5,000-character budget for its name, instructions and criteria`,
+        });
+      }
+      total += length;
+    }
+    if (total > 15000) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "decisions questions exceed the 15,000-character total budget",
+      });
+    }
+  });
+
+/** A probability, score or confidence as the API renders it: at most 4 decimals. */
+function formatProbability(value: unknown): string | undefined {
+  return typeof value === "number" ? String(Math.round(value * 10000) / 10000) : undefined;
+}
+
+function formatConfidence(answer: Record<string, unknown>): string {
+  const confidence = formatProbability(answer.confidence);
+  return confidence === undefined ? "" : `, confidence ${confidence}`;
+}
+
+/** The key of the highest probability in a `probabilities` map, if any. */
+function topProbabilityKey(probabilities: unknown): string | undefined {
+  if (!isRecord(probabilities)) {
+    return undefined;
+  }
+  let top: string | undefined;
+  let topValue = -1;
+  for (const [key, value] of Object.entries(probabilities)) {
+    if (typeof value === "number" && value > topValue) {
+      top = key;
+      topValue = value;
+    }
+  }
+  return top;
+}
+
+function formatDecisionAnswer(answer: Record<string, unknown>): string {
+  if (answer.type === "refusal") {
+    return "refused — the results do not cover this question";
+  }
+  if (answer.type === "noul") {
+    const probability = formatProbability(answer.noul);
+    return probability === undefined
+      ? "no answer"
+      : `yes, probability ${probability}${formatConfidence(answer)}`;
+  }
+  if (answer.type === "choice") {
+    if (typeof answer.choice !== "string") {
+      return "no answer";
+    }
+    const probability = isRecord(answer.probabilities)
+      ? formatProbability(answer.probabilities[answer.choice])
+      : undefined;
+    return `${answer.choice}${probability === undefined ? "" : `, probability ${probability}`}${formatConfidence(answer)}`;
+  }
+  if (answer.type === "score") {
+    if (typeof answer.score !== "number") {
+      return "no answer";
+    }
+    const topLevel = topProbabilityKey(answer.probabilities);
+    const level =
+      topLevel !== undefined &&
+      isRecord(answer.legend) &&
+      typeof answer.legend[topLevel] === "string"
+        ? ` (${answer.legend[topLevel]})`
+        : "";
+    return `score ${formatProbability(answer.score) ?? answer.score}${level}${formatConfidence(answer)}`;
+  }
+  return "no answer";
+}
+
+/**
+ * The `decisions.answers` of a sanitized search response as the text a model
+ * reads: one `Decisions:` section, one line per question with its answer,
+ * probability and confidence. A refusal reads as refused, never as an error.
+ */
+export function formatDecisions(decisions: unknown): string | undefined {
+  if (!isRecord(decisions) || !isRecord(decisions.answers)) {
+    return undefined;
+  }
+  const lines: string[] = [];
+  for (const [name, answer] of Object.entries(decisions.answers)) {
+    if (!isRecord(answer) || typeof answer.type !== "string") {
+      continue;
+    }
+    lines.push(`${name}: ${formatDecisionAnswer(answer)}`);
+  }
+  if (lines.length === 0) {
+    return undefined;
+  }
+  return `Decisions:\n${lines.join("\n")}`;
+}
+
 export function registerWebSearchAdvancedTool(
   server: McpServer,
   config?: { exaApiKey?: string; userProvidedApiKey?: boolean; dynamicHighlights?: boolean },
@@ -150,7 +348,8 @@ export function registerWebSearchAdvancedTool(
 
 Best for: When you need specific filters like date ranges, domain restrictions, or category filters.
 Not recommended for: Simple searches - use web_search_exa instead.
-Returns: Search results with page text, highlights, summaries or subpage content. Page text is the full page by default. When highlights or summaries are enabled, page text is omitted unless textMaxCharacters is set.`,
+Returns: Search results with page text, highlights, summaries or subpage content. Page text is the full page by default. When highlights or summaries are enabled, page text is omitted unless textMaxCharacters is set.
+Decisions: Pass decisions to ask Jev up to 100 typed questions (noul for yes/no, choice to pick from named options, score to rate on ordered levels) about the results. Answers come back with a probability for each option or level, plus confidence, in a Decisions section of the result.`,
     {
       query: lenientString().describe("Search query - can be a question, statement, or keywords"),
       numResults: lenientOptionalNumber().describe("Number of results (1-100, default: 10)"),
@@ -257,6 +456,12 @@ Returns: Search results with page text, highlights, summaries or subpage content
         .array(z.string())
         .optional()
         .describe("Keywords to target when selecting subpages"),
+
+      decisions: decisionsSchema
+        .optional()
+        .describe(
+          "Ask Exa Decisions (Jev) up to 100 typed questions about the search results. Each question sets a type (noul for yes/no, choice to pick from named options, score to rate on ordered levels), instructions saying what to decide, and criteria for its options or levels. Answers come back with a probability for each option or level, plus confidence, in a Decisions section of the result. Free: billed at the search type's usual price. Not available in the EU region or under HIPAA.",
+        ),
     },
     {
       readOnlyHint: true,
@@ -369,6 +574,10 @@ Returns: Search results with page text, highlights, summaries or subpage content
           searchRequest.additionalQueries = params.additionalQueries;
         }
 
+        if (params.decisions) {
+          searchRequest.decisions = params.decisions;
+        }
+
         const liteUnsupported = liteUnsupportedParameters(searchRequest);
         if (liteUnsupported.length > 0) {
           logger.log(`Refusing lite search that sets ${liteUnsupported.join(", ")}`);
@@ -427,13 +636,16 @@ Returns: Search results with page text, highlights, summaries or subpage content
           typeof sanitized.searchTime === "number" ? sanitized.searchTime : undefined;
         const notices = sanitizeSearchNotices(response.notices);
         const resultText = JSON.stringify(withNoticeMessages(sanitized, notices));
-        logger.log(`Response prepared with ${resultText.length} characters`);
+        const decisionsText = formatDecisions(sanitized.decisions);
+        const outputText =
+          decisionsText === undefined ? resultText : `${resultText}\n\n${decisionsText}`;
+        logger.log(`Response prepared with ${outputText.length} characters`);
 
         const result = {
           content: [
             {
               type: "text" as const,
-              text: resultText,
+              text: outputText,
               _meta: {
                 searchTime: searchTime,
               },
