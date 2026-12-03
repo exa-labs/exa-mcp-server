@@ -101,7 +101,7 @@ Exa MCP works with most other clients, point them at `https://mcp.exa.ai/mcp`.
 | Tool | Description |
 | --- | --- |
 | `agent_run` | Run an [Exa Agent](https://docs.exa.ai/reference/agent-api-guide) for multi-step research, list-building, enrichment, and structured output |
-| `web_search_advanced_exa` | Advanced search with filters, domains, dates, highlights, summaries, and subpage crawling |
+| `web_search_advanced_exa` | Advanced search with filters, domains, dates, highlights, summaries, subpage crawling, and Exa Decisions |
 
 Enable tools by appending them to the MCP URL (this will replace the defaults, so include all you want):
 
