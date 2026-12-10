@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import {
+  lenientNumResults,
   lenientOptionalBoolean,
   lenientOptionalNumber,
   lenientOptionalPositiveNumber,
@@ -102,6 +103,38 @@ describe("validation helpers", () => {
     });
   });
 
+  describe("lenientNumResults", () => {
+    const schema = lenientNumResults();
+
+    it.each([
+      ["in-range number", 10, 10],
+      ["upper bound", 100, 100],
+      ["lower bound", 1, 1],
+      ["coerces numeric string", "5", 5],
+      ["clamps above max", 999999, 100],
+      ["clamps fractional", 2.9, 2],
+      ["clamps just above max", 101, 100],
+    ])("accepts %s", (_, input, expected) => {
+      const parsed = schema.safeParse(input);
+      expect(parsed.success).toBe(true);
+      if (parsed.success) expect(parsed.data).toBe(expected);
+    });
+
+    it.each([
+      ["zero", 0],
+      ["fraction below 1", 0.5],
+      ["negative", -5],
+      ["non-numeric string", "ten"],
+      ["null", null],
+      ["empty string", ""],
+      ["undefined", undefined],
+    ])("%s falls back to undefined (tool default applies)", (_, input) => {
+      const parsed = schema.safeParse(input);
+      expect(parsed.success).toBe(true);
+      if (parsed.success) expect(parsed.data).toBeUndefined();
+    });
+  });
+
   describe("lenientOptionalBoolean", () => {
     const schema = lenientOptionalBoolean();
 
@@ -180,7 +213,7 @@ describe("advertised JSON Schema retains usable type info", () => {
   it("each lenient helper produces a JSON Schema with a type field", () => {
     const fields = {
       query: lenientString(),
-      numResults: lenientOptionalNumber(),
+      numResults: lenientNumResults(),
       maxCharacters: lenientOptionalPositiveNumber(),
       enableSummary: lenientOptionalBoolean(),
     };

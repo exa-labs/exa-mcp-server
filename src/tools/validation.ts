@@ -39,6 +39,20 @@ export function lenientOptionalPositiveNumber() {
 }
 
 /**
+ * Lenient numResults schema: descriptions promise 1-100 results, but a bare
+ * optional number lets 0 hit the default fallback and passes negatives,
+ * fractions, and huge values to the API. Coerce and floor; values above 100
+ * clamp to 100, values below 1 (including fractions under 1) and invalid
+ * input fall back to undefined so the tool default applies.
+ */
+export function lenientNumResults() {
+  return z
+    .preprocess(unsetAsUndefined, z.coerce.number().optional())
+    .transform((v) => (v === undefined || v < 1 ? undefined : Math.min(100, Math.floor(v))))
+    .catch(undefined);
+}
+
+/**
  * Lenient optional boolean: coerces common string representations
  * ("true", "True", "1", "yes", "false", "False", "0", "no") to booleans,
  * falls back to undefined on unrecognised input.

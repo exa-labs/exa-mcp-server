@@ -10,7 +10,7 @@ import {
 } from "../utils/exaResponseSanitizer.js";
 import {
   lenientString,
-  lenientOptionalNumber,
+  lenientNumResults,
   lenientOptionalPositiveNumber,
   lenientOptionalBoolean,
 } from "./validation.js";
@@ -49,8 +49,8 @@ Note: Requires an Exa API key. 'deep' takes 4-12s.`,
         .describe(
           "Search type. 'deep' is the default and recommended type and takes 4-12s. 'deep-reasoning' is a legacy type. Use 'deep' instead, or run an Exa Agent with the agent_run tool for long-running research, list building and multi-hop enrichment.",
         ),
-      numResults: lenientOptionalNumber().describe(
-        "Number of search results to return (default: 8)",
+      numResults: lenientNumResults().describe(
+        "Number of search results to return (1-100, default: 8)",
       ),
       highlightMaxCharacters: lenientOptionalPositiveNumber().describe(
         "Maximum characters for highlights per result (default: 4000)",

@@ -6,7 +6,7 @@ import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
-import { lenientString, lenientOptionalNumber } from "./validation.js";
+import { lenientString, lenientNumResults } from "./validation.js";
 import { checkpoint } from "agnost";
 
 export function registerLinkedInSearchTool(
@@ -18,8 +18,8 @@ export function registerLinkedInSearchTool(
     "[Deprecated: Use web_search_advanced_exa with category 'people' instead] Search LinkedIn profiles.",
     {
       query: lenientString().describe("Search query for finding people on LinkedIn"),
-      numResults: lenientOptionalNumber().describe(
-        "Number of LinkedIn profile results to return (default: 5)",
+      numResults: lenientNumResults().describe(
+        "Number of LinkedIn profile results to return (1-100, default: 5)",
       ),
     },
     {

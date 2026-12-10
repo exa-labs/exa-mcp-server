@@ -4,7 +4,7 @@ import { ExaSearchRequest, ExaSearchResponse } from "../types.js";
 import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
-import { lenientString, lenientOptionalNumber } from "./validation.js";
+import { lenientString, lenientNumResults } from "./validation.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import type { SearchType } from "./searchType.js";
 import { addExaBeta, DYNAMIC_HIGHLIGHTS_BETA_TOKEN } from "./highlights.js";
@@ -174,8 +174,8 @@ export function registerWebSearchTool(
   const queryParam = lenientString().describe(
     "Natural language search query. Should be a semantically rich description of the ideal page, not just keywords. Optionally include category:<type> (company, people) to focus results — e.g. 'category:people John Doe software engineer'.",
   );
-  const numResultsParam = lenientOptionalNumber().describe(
-    "Number of search results to return (default: 10).",
+  const numResultsParam = lenientNumResults().describe(
+    "Number of search results to return (1-100, default: 10).",
   );
 
   server.registerTool(

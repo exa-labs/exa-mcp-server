@@ -8,6 +8,7 @@ import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaRespo
 import {
   lenientString,
   lenientOptionalNumber,
+  lenientNumResults,
   lenientOptionalPositiveNumber,
   lenientOptionalBoolean,
 } from "./validation.js";
@@ -153,7 +154,7 @@ Not recommended for: Simple searches - use web_search_exa instead.
 Returns: Search results with page text, highlights, summaries or subpage content. Page text is the full page by default. When highlights or summaries are enabled, page text is omitted unless textMaxCharacters is set.`,
     {
       query: lenientString().describe("Search query - can be a question, statement, or keywords"),
-      numResults: lenientOptionalNumber().describe("Number of results (1-100, default: 10)"),
+      numResults: lenientNumResults().describe("Number of results (1-100, default: 10)"),
       type: z
         .enum(SEARCH_TYPES)
         .optional()

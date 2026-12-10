@@ -6,7 +6,7 @@ import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
-import { lenientString, lenientOptionalNumber } from "./validation.js";
+import { lenientString, lenientNumResults } from "./validation.js";
 import { checkpoint } from "agnost";
 
 export function registerPeopleSearchTool(
@@ -21,8 +21,8 @@ Best for: Finding professionals, executives, or anyone with a public profile.
 Returns: Profile information and links.`,
     {
       query: lenientString().describe("Search query for finding people"),
-      numResults: lenientOptionalNumber().describe(
-        "Number of profile results to return (default: 5)",
+      numResults: lenientNumResults().describe(
+        "Number of profile results to return (1-100, default: 5)",
       ),
     },
     {

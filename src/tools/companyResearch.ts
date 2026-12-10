@@ -6,7 +6,7 @@ import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
-import { lenientOptionalNumber } from "./validation.js";
+import { lenientNumResults } from "./validation.js";
 import { checkpoint } from "agnost";
 
 export function registerCompanyResearchTool(
@@ -21,8 +21,8 @@ Best for: Learning about a company's products, services, recent news, or industr
 Returns: Company information from trusted business sources.`,
     {
       companyName: z.string().describe("Name of the company to research"),
-      numResults: lenientOptionalNumber().describe(
-        "Number of search results to return (default: 3)",
+      numResults: lenientNumResults().describe(
+        "Number of search results to return (1-100, default: 3)",
       ),
     },
     {

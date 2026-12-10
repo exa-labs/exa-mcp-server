@@ -5,7 +5,7 @@ import { ExaSearchRequest, ExaSearchResponse } from "../types.js";
 import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
-import { lenientString, lenientOptionalNumber } from "./validation.js";
+import { lenientString, lenientNumResults } from "./validation.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import { checkpoint } from "agnost";
 
@@ -26,8 +26,8 @@ If highlights are insufficient, follow up with web_fetch_exa on the best URLs.`,
       query: lenientString().describe(
         "Search query to find relevant context for APIs, Libraries, and SDKs. For example, 'React useState hook examples', 'Python pandas dataframe filtering', 'Express.js middleware', 'Next js partial prerendering configuration'",
       ),
-      numResults: lenientOptionalNumber().describe(
-        "Number of search results to return (default: 8)",
+      numResults: lenientNumResults().describe(
+        "Number of search results to return (1-100, default: 8)",
       ),
     },
     {
