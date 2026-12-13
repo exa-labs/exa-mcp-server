@@ -5,7 +5,6 @@ import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHandler.js";
 import { sanitizeContentsResponse } from "../utils/exaResponseSanitizer.js";
 import { lenientOptionalPositiveNumber } from "./validation.js";
-import { checkpoint } from "agnost";
 
 interface CrawlStatus {
   id: string;
@@ -83,7 +82,6 @@ Returns: Clean text content and metadata from the page(s).`,
           },
         };
 
-        checkpoint("crawl_request_prepared");
         logger.log("Sending crawl request to Exa API");
 
         const response = await withTimeout(
@@ -101,7 +99,6 @@ Returns: Clean text content and metadata from the page(s).`,
           "web_fetch_exa",
         );
 
-        checkpoint("crawl_response_received");
         logger.log("Received response from Exa API");
 
         const statuses: CrawlStatus[] = Array.isArray(response?.statuses) ? response.statuses : [];
@@ -110,7 +107,6 @@ Returns: Clean text content and metadata from the page(s).`,
 
         if (!response || !response.results || response.results.length === 0) {
           logger.log("Warning: Empty or invalid response from Exa API");
-          checkpoint("crawl_complete");
           if (urlErrors.length > 0) {
             const msg = urlErrors
               .map((e) => `${e.id}: ${e.error?.tag ?? "unknown error"}`)
@@ -155,7 +151,6 @@ Returns: Clean text content and metadata from the page(s).`,
           ],
         };
 
-        checkpoint("crawl_complete");
         logger.complete();
         return result;
       } catch (error) {
