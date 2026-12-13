@@ -18,7 +18,6 @@ import {
 } from "./searchNotes.js";
 import { SEARCH_TYPES } from "./searchType.js";
 import { addExaBeta, DYNAMIC_HIGHLIGHTS_BETA_TOKEN } from "./highlights.js";
-import { checkpoint } from "agnost";
 
 /**
  * Request fields the `lite` search type serves. The API rejects a `lite`
@@ -372,13 +371,11 @@ Returns: Search results with page text, highlights, summaries or subpage content
         const liteUnsupported = liteUnsupportedParameters(searchRequest);
         if (liteUnsupported.length > 0) {
           logger.log(`Refusing lite search that sets ${liteUnsupported.join(", ")}`);
-          checkpoint("web_search_advanced_complete");
           return liteRefusal(liteUnsupported);
         }
 
         if (capsDynamicHighlights(searchRequest)) {
           logger.log("Refusing highlightsMaxCharacters with dynamic highlights on");
-          checkpoint("web_search_advanced_complete");
           return DYNAMIC_HIGHLIGHTS_CAP_REFUSAL;
         }
 
@@ -387,7 +384,6 @@ Returns: Search results with page text, highlights, summaries or subpage content
           addExaBeta(headers, DYNAMIC_HIGHLIGHTS_BETA_TOKEN);
         }
 
-        checkpoint("web_search_advanced_request_prepared");
         logger.log("Sending advanced search request to Exa API");
 
         const response = await withTimeout(
@@ -405,13 +401,11 @@ Returns: Search results with page text, highlights, summaries or subpage content
           "web_search_advanced_exa",
         );
 
-        checkpoint("exa_advanced_search_response_received");
         logger.log("Received response from Exa API");
         logSearchWarnings(response, logger);
 
         if (!response) {
           logger.log("Warning: Empty response from Exa API");
-          checkpoint("web_search_advanced_complete");
           return {
             content: [
               {
@@ -441,7 +435,6 @@ Returns: Search results with page text, highlights, summaries or subpage content
           ],
         };
 
-        checkpoint("web_search_advanced_complete");
         logger.complete();
         return withStructuredSearchNotices(result, sanitized, notices);
       } catch (error) {

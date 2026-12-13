@@ -16,10 +16,6 @@ vi.mock("exa-js", async (importOriginal) => ({
   Exa: ExaMock,
 }));
 
-vi.mock("agnost", () => ({
-  checkpoint: vi.fn(),
-}));
-
 async function registerAdvancedTool(config: { dynamicHighlights?: boolean } = {}) {
   const { registerWebSearchAdvancedTool } = await import("../../../src/tools/webSearchAdvanced.js");
   const server = new FakeMcpServer();

@@ -7,7 +7,6 @@ import { retryWithBackoff, formatToolError } from "../utils/errorHandler.js";
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import { lenientString, lenientOptionalNumber } from "./validation.js";
-import { checkpoint } from "agnost";
 
 export function registerLinkedInSearchTool(
   server: McpServer,
@@ -48,7 +47,6 @@ export function registerLinkedInSearchTool(
           },
         };
 
-        checkpoint("linkedin_search_request_prepared");
         logger.log("Sending request to Exa API for LinkedIn search");
 
         const response = await retryWithBackoff(() =>
@@ -61,14 +59,12 @@ export function registerLinkedInSearchTool(
           ),
         );
 
-        checkpoint("linkedin_search_response_received");
         logger.log("Received response from Exa API");
         logSearchWarnings(response, logger);
         const notices = sanitizeSearchNotices(response?.notices);
 
         if (!response || !response.results || response.results.length === 0) {
           logger.log("Warning: Empty or invalid response from Exa API");
-          checkpoint("linkedin_search_complete");
           const noResults = {
             content: [
               {
@@ -116,7 +112,6 @@ export function registerLinkedInSearchTool(
           ],
         };
 
-        checkpoint("linkedin_search_complete");
         logger.complete();
         return withSearchNotices(result, notices, { results });
       } catch (error) {
