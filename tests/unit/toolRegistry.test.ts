@@ -24,3 +24,17 @@ describe("Agent tool selection compatibility", () => {
     ]);
   });
 });
+
+describe("Tool selection with Object.prototype names", () => {
+  it("ignores inherited property names", () => {
+    for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect(expandToolSelection([name])).toEqual([]);
+    }
+  });
+
+  it("keeps valid tools next to inherited property names", () => {
+    expect(expandToolSelection(["web_search_exa", "constructor", "toString"])).toEqual([
+      "web_search_exa",
+    ]);
+  });
+});
