@@ -8,7 +8,6 @@ import { lenientString, lenientOptionalNumber } from "./validation.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import type { SearchType } from "./searchType.js";
 import { addExaBeta, DYNAMIC_HIGHLIGHTS_BETA_TOKEN } from "./highlights.js";
-import { checkpoint } from "agnost";
 
 type WebSearchConfig = {
   exaApiKey?: string;
@@ -88,7 +87,6 @@ export function registerWebSearchTool(
         addExaBeta(headers, DYNAMIC_HIGHLIGHTS_BETA_TOKEN);
       }
 
-      checkpoint("web_search_request_prepared");
       logger.log("Sending request to Exa API");
 
       const response = await withTimeout(
@@ -106,14 +104,12 @@ export function registerWebSearchTool(
         toolId,
       );
 
-      checkpoint("exa_search_response_received");
       logger.log("Received response from Exa API");
       logSearchWarnings(response, logger);
       const notices = sanitizeSearchNotices(response?.notices);
 
       if (!response || !response.results || response.results.length === 0) {
         logger.log("Warning: Empty or invalid response from Exa API");
-        checkpoint("web_search_complete");
         const noResults = {
           content: [
             {
@@ -162,7 +158,6 @@ export function registerWebSearchTool(
         ],
       };
 
-      checkpoint("web_search_complete");
       logger.complete();
       return withSearchNotices(result, notices, { results });
     } catch (error) {

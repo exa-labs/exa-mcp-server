@@ -5,7 +5,6 @@ import { DeepResearchRequest, DeepResearchStartResponse } from "../types.js";
 import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHandler.js";
 import { lenientString } from "./validation.js";
-import { checkpoint } from "agnost";
 
 export function registerDeepResearchStartTool(
   server: McpServer,
@@ -54,9 +53,6 @@ Important: Call deep_researcher_check with the returned research ID to get the r
           ...(outputSchema && { outputSchema }),
         };
 
-        checkpoint("deep_research_start_request_prepared", {
-          model: researchRequest.model,
-        });
         logger.log(`Starting research with model: ${researchRequest.model}`);
 
         const response = await withTimeout(
@@ -74,12 +70,10 @@ Important: Call deep_researcher_check with the returned research ID to get the r
           "deep_researcher_start",
         );
 
-        checkpoint("deep_research_start_response_received");
         logger.log(`Research task started with ID: ${response.researchId}`);
 
         if (!response || !response.researchId) {
           logger.log("Warning: Empty or invalid response from Exa Research API");
-          checkpoint("deep_research_start_complete");
           return {
             content: [
               {
@@ -111,7 +105,6 @@ Important: Call deep_researcher_check with the returned research ID to get the r
           ],
         };
 
-        checkpoint("deep_research_start_complete");
         logger.complete();
         return result;
       } catch (error) {

@@ -22,10 +22,6 @@ vi.mock("exa-js", async (importOriginal) => ({
   Exa: ExaMock,
 }));
 
-vi.mock("agnost", () => ({
-  checkpoint: vi.fn(),
-}));
-
 type Case = {
   tool: string;
   register: (server: any, config: any) => void;

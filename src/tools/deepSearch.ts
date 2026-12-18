@@ -20,7 +20,6 @@ import {
   withSearchNotices,
   withStructuredSearchNotices,
 } from "./searchNotes.js";
-import { checkpoint } from "agnost";
 
 export function registerDeepSearchTool(
   server: McpServer,
@@ -123,7 +122,6 @@ Note: Requires an Exa API key. 'deep' takes 4-12s.`,
           logger.log("Using automatic query expansion");
         }
 
-        checkpoint("deep_search_request_prepared");
         logger.log("Sending deep search request to Exa API");
 
         const response = await withTimeout(
@@ -141,13 +139,11 @@ Note: Requires an Exa API key. 'deep' takes 4-12s.`,
           "deep_search_exa",
         );
 
-        checkpoint("deep_search_response_received");
         logger.log("Received response from Exa API");
         logSearchWarnings(response, logger);
 
         if (!response) {
           logger.log("Warning: Empty response from Exa API");
-          checkpoint("deep_search_complete");
           return {
             content: [
               {
@@ -177,7 +173,6 @@ Note: Requires an Exa API key. 'deep' takes 4-12s.`,
             ],
           };
 
-          checkpoint("deep_search_complete");
           logger.complete();
           return withStructuredSearchNotices(result, structuredResponse, notices);
         }
@@ -243,12 +238,10 @@ Note: Requires an Exa API key. 'deep' takes 4-12s.`,
           ],
         };
 
-        checkpoint("deep_search_complete");
         logger.complete();
         const { output, results } = sanitizeDeepSearchStructuredResponse(data);
         return withSearchNotices(result, notices, { output, results });
       } catch (error) {
-        checkpoint("deep_search_complete");
         logger.error(error);
         return formatToolError(error, "deep_search_exa", config?.userProvidedApiKey);
       }

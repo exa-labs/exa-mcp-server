@@ -7,7 +7,6 @@ import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHa
 import { sanitizeSearchNotices, sanitizeSearchResponse } from "../utils/exaResponseSanitizer.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import { lenientString, lenientOptionalNumber } from "./validation.js";
-import { checkpoint } from "agnost";
 
 export function registerPeopleSearchTool(
   server: McpServer,
@@ -51,7 +50,6 @@ Returns: Profile information and links.`,
           },
         };
 
-        checkpoint("people_search_request_prepared");
         logger.log("Sending request to Exa API for people search");
 
         const response = await withTimeout(
@@ -69,14 +67,12 @@ Returns: Profile information and links.`,
           "people_search_exa",
         );
 
-        checkpoint("people_search_response_received");
         logger.log("Received response from Exa API");
         logSearchWarnings(response, logger);
         const notices = sanitizeSearchNotices(response?.notices);
 
         if (!response || !response.results || response.results.length === 0) {
           logger.log("Warning: Empty or invalid response from Exa API");
-          checkpoint("people_search_complete");
           const noResults = {
             content: [
               {
@@ -122,7 +118,6 @@ Returns: Profile information and links.`,
           ],
         };
 
-        checkpoint("people_search_complete");
         logger.complete();
         return withSearchNotices(result, notices, { results });
       } catch (error) {

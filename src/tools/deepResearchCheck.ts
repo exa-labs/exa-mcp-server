@@ -5,7 +5,6 @@ import { API_CONFIG, createExaClient, integrationHeaders } from "./config.js";
 import { DeepResearchCheckResponse, DeepResearchErrorResponse } from "../types.js";
 import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHandler.js";
-import { checkpoint } from "agnost";
 
 // Helper function to create a delay
 function delay(ms: number): Promise<void> {
@@ -40,13 +39,11 @@ Important: Keep calling with the same research ID until status is 'completed'.`,
         // Built-in delay to allow processing time
         logger.log("Waiting 5 seconds before checking status...");
         await delay(5000);
-        checkpoint("deep_research_check_delay_complete");
 
         const exa = createExaClient(config);
 
         logger.log(`Checking status for research: ${researchId}`);
 
-        checkpoint("deep_research_check_request_prepared");
         const response = await withTimeout(
           () =>
             retryWithBackoff(() =>
@@ -62,12 +59,10 @@ Important: Keep calling with the same research ID until status is 'completed'.`,
           "deep_researcher_check",
         );
 
-        checkpoint("deep_research_check_response_received");
         logger.log(`Task status: ${response.status}`);
 
         if (!response) {
           logger.log("Warning: Empty response from Exa Research API");
-          checkpoint("deep_research_check_complete");
           return {
             content: [
               {
@@ -162,7 +157,6 @@ Important: Keep calling with the same research ID until status is 'completed'.`,
           ],
         };
 
-        checkpoint("deep_research_check_complete");
         logger.complete();
         return result;
       } catch (error) {
