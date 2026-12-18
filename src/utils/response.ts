@@ -34,3 +34,28 @@ export function clampInteger(
   if (value == null || !Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, Math.trunc(value)));
 }
+
+/**
+ * Tool error for a 200 response whose body is not the documented shape (no
+ * `results` array): a proxy or captive portal page, an empty body, or an API
+ * change. Reported as an error so the model does not read it as "no results".
+ */
+export function malformedResponseResult(toolId: string): ToolContent {
+  return {
+    content: [
+      {
+        type: "text",
+        text: `${toolId} error: the Exa API returned an unexpected response (no results array). Try again later.`,
+      },
+    ],
+    isError: true,
+  };
+}
+
+export function hasResultsArray(response: unknown): boolean {
+  return (
+    typeof response === "object" &&
+    response !== null &&
+    Array.isArray((response as { results?: unknown }).results)
+  );
+}

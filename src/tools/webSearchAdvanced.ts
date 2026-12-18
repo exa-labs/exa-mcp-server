@@ -18,6 +18,7 @@ import {
 } from "./searchNotes.js";
 import { SEARCH_TYPES } from "./searchType.js";
 import { addExaBeta, DYNAMIC_HIGHLIGHTS_BETA_TOKEN } from "./highlights.js";
+import { hasResultsArray, malformedResponseResult } from "../utils/response.js";
 
 /**
  * Request fields the `lite` search type serves. The API rejects a `lite`
@@ -404,16 +405,9 @@ Returns: Search results with page text, highlights, summaries or subpage content
         logger.log("Received response from Exa API");
         logSearchWarnings(response, logger);
 
-        if (!response) {
-          logger.log("Warning: Empty response from Exa API");
-          return {
-            content: [
-              {
-                type: "text" as const,
-                text: "No search results found. Please try a different query or adjust your filters.",
-              },
-            ],
-          };
+        if (!hasResultsArray(response)) {
+          logger.log("Warning: Exa API response has no results array");
+          return malformedResponseResult("web_search_advanced_exa");
         }
 
         let sanitized = sanitizeSearchResponse(response);

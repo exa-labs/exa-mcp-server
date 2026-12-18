@@ -113,3 +113,22 @@ describe("web_search_advanced_exa dynamic highlights", () => {
     },
   );
 });
+
+describe("web_search_advanced_exa malformed responses", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it.each([null, "", [], {}, { results: "not-a-list" }])(
+    "reports a response without a results array (%o) as an error",
+    async (body) => {
+      const tool = await registerAdvancedTool();
+      requestMock.mockResolvedValue(body);
+
+      const result = await tool.handler({ query: "anything" });
+      expect((result as any).isError).toBe(true);
+      expect((result as any).content[0].text).toContain("unexpected response");
+    },
+  );
+});

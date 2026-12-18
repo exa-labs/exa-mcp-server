@@ -92,4 +92,21 @@ describe("registerWebFetchTool", () => {
       isError: true,
     });
   });
+
+  it.each([null, "", [], {}, { results: "not-a-list" }])(
+    "reports a response without a results array (%o) as an error, not as no content",
+    async (body) => {
+      const { registerWebFetchTool } = await import("../../../src/tools/webFetch.js");
+      const server = new FakeMcpServer();
+      requestMock.mockResolvedValue(body);
+
+      registerWebFetchTool(server as any);
+
+      const result = await server
+        .getTool("web_fetch_exa")
+        .handler({ urls: ["https://example.com"] });
+      expect((result as any).isError).toBe(true);
+      expect((result as any).content[0].text).toContain("unexpected response");
+    },
+  );
 });
