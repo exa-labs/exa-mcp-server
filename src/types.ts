@@ -70,6 +70,7 @@ export interface ExaAdvancedSearchRequest {
   userLocation?: string;
   moderation?: boolean;
   additionalQueries?: string[];
+  decisions?: ExaDecisionsRequest;
   contents: {
     text?:
       | {
@@ -186,8 +187,52 @@ export interface ExaSearchResponse {
   results: ExaSearchResult[];
   warnings?: ExaSearchWarning[];
   notices?: ExaSearchNotice[];
+  decisions?: ExaDecisionsResponse;
   searchTime?: number;
   costDollars?: ExaCostDollars;
+}
+
+// Exa Decisions (Jev): typed questions about the results a search retrieves.
+// See https://exa.ai/docs/search/decisions
+export type ExaDecisionQuestionType = "noul" | "choice" | "score";
+
+export interface ExaDecisionQuestion {
+  type: ExaDecisionQuestionType;
+  instructions: string;
+  /**
+   * `noul`: optional object with `true` and `false` keys saying when each
+   * applies. `choice`: object mapping each option name to when it applies (a
+   * value may be null). `score`: array of level descriptions, lowest first.
+   */
+  criteria?: Record<string, string | null> | string[];
+}
+
+export interface ExaDecisionsRequest {
+  questions: Record<string, ExaDecisionQuestion>;
+  decisionPrompt?: string;
+}
+
+/**
+ * One typed answer to a decisions question. Which fields carry the answer
+ * depends on `type`: `noul` answers with a `noul` probability from 0 to 1,
+ * `choice` with the selected option in `choice` plus `probabilities` per
+ * option, `score` with the probability-weighted level index in `score` plus
+ * `legend` and `probabilities` per level. `confidence` is the model's
+ * confidence in the answer, from 0 to 1. A question the results do not cover
+ * answers `{ type: "refusal" }`.
+ */
+export interface ExaDecisionAnswer {
+  type: string;
+  noul?: number;
+  choice?: string;
+  score?: number;
+  legend?: Record<string, string>;
+  probabilities?: Record<string, number>;
+  confidence?: number;
+}
+
+export interface ExaDecisionsResponse {
+  answers: Record<string, ExaDecisionAnswer>;
 }
 
 // Deep Search API Types
