@@ -149,12 +149,12 @@ export function expandToolSelection(values: string[]): ToolId[] {
 
   for (const value of values) {
     const normalizedValue = LEGACY_AGENT_TOOL_SELECTIONS.has(value) ? "agent_tools" : value;
-    const aliasTools =
-      TOOL_SELECTION_ALIASES[normalizedValue as keyof typeof TOOL_SELECTION_ALIASES];
-    const toolIds = aliasTools ?? [normalizedValue as ToolId];
+    const toolIds = Object.hasOwn(TOOL_SELECTION_ALIASES, normalizedValue)
+      ? TOOL_SELECTION_ALIASES[normalizedValue as keyof typeof TOOL_SELECTION_ALIASES]
+      : [normalizedValue as ToolId];
 
     for (const toolId of toolIds) {
-      if (!(toolId in TOOL_REGISTRY) || seen.has(toolId)) {
+      if (!Object.hasOwn(TOOL_REGISTRY, toolId) || seen.has(toolId)) {
         continue;
       }
 
