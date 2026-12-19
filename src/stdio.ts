@@ -43,7 +43,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
   const server = new McpServer({
     name: "exa-search-server",
     title: "Exa",
-    version: "3.5.2",
+    version: "3.7.0",
     websiteUrl: "https://exa.ai",
     icons: [
       {

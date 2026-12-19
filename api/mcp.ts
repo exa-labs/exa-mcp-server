@@ -573,7 +573,7 @@ function createHandler(config: McpConfig) {
       serverInfo: {
         name: "exa-search-server",
         title: "Exa",
-        version: "3.5.2",
+        version: "3.7.0",
         websiteUrl: "https://exa.ai",
         icons: [
           {
