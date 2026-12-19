@@ -5,6 +5,7 @@ import { createRequestLogger } from "../utils/logger.js";
 import { retryWithBackoff, formatToolError, withTimeout } from "../utils/errorHandler.js";
 import { sanitizeContentsResponse } from "../utils/exaResponseSanitizer.js";
 import { lenientOptionalPositiveNumber } from "./validation.js";
+import { hasResultsArray, malformedResponseResult } from "../utils/response.js";
 
 interface CrawlStatus {
   id: string;
@@ -104,6 +105,11 @@ Returns: Clean text content and metadata from the page(s).`,
         const statuses: CrawlStatus[] = Array.isArray(response?.statuses) ? response.statuses : [];
         const urlErrors = statuses.filter((s) => s.status === "error");
         const sanitized = sanitizeContentsResponse(response);
+
+        if (!hasResultsArray(response) && urlErrors.length === 0) {
+          logger.log("Warning: Exa API response has no results array");
+          return malformedResponseResult("web_fetch_exa");
+        }
 
         if (!response || !response.results || response.results.length === 0) {
           logger.log("Warning: Empty or invalid response from Exa API");

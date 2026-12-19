@@ -131,4 +131,19 @@ describe("registerWebSearchTool", () => {
       content: [{ type: "text", text: "No search results found. Please try a different query." }],
     });
   });
+
+  it.each([null, "", [], {}, { results: "not-a-list" }])(
+    "reports a response without a results array (%o) as an error, not as no results",
+    async (body) => {
+      const { registerWebSearchTool } = await import("../../../src/tools/webSearch.js");
+      const server = new FakeMcpServer();
+      requestMock.mockResolvedValue(body);
+
+      registerWebSearchTool(server as any);
+
+      const result = await server.getTool("web_search_exa").handler({ query: "anything" });
+      expect((result as any).isError).toBe(true);
+      expect((result as any).content[0].text).toContain("unexpected response");
+    },
+  );
 });

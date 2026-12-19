@@ -8,6 +8,7 @@ import { lenientString, lenientOptionalNumber } from "./validation.js";
 import { logSearchWarnings, withSearchNotices } from "./searchNotes.js";
 import type { SearchType } from "./searchType.js";
 import { addExaBeta, DYNAMIC_HIGHLIGHTS_BETA_TOKEN } from "./highlights.js";
+import { hasResultsArray, malformedResponseResult } from "../utils/response.js";
 
 type WebSearchConfig = {
   exaApiKey?: string;
@@ -108,7 +109,12 @@ export function registerWebSearchTool(
       logSearchWarnings(response, logger);
       const notices = sanitizeSearchNotices(response?.notices);
 
-      if (!response || !response.results || response.results.length === 0) {
+      if (!hasResultsArray(response)) {
+        logger.log("Warning: Exa API response has no results array");
+        return malformedResponseResult(toolId);
+      }
+
+      if (response.results.length === 0) {
         logger.log("Warning: Empty or invalid response from Exa API");
         const noResults = {
           content: [
