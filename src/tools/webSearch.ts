@@ -38,6 +38,7 @@ const WEB_SEARCH_ANNOTATIONS = {
 type WebSearchArgs = {
   query: string;
   numResults?: number;
+  num_results?: number;
 };
 
 export function registerWebSearchTool(
@@ -48,7 +49,8 @@ export function registerWebSearchTool(
   const toolId = toolName || "web_search_exa";
 
   const handler = async (args: WebSearchArgs) => {
-    const { query, numResults } = args;
+    const { query, num_results } = args;
+    const numResults = args.numResults ?? num_results;
     const logger = createRequestLogger(toolId);
 
     // Extract category:<type> from query string if present
@@ -173,6 +175,10 @@ export function registerWebSearchTool(
     "Number of search results to return (default: 10).",
   );
 
+  const numResultsAliasParam = lenientOptionalNumber().describe(
+    "Alias for numResults. Prefer numResults.",
+  );
+
   server.registerTool(
     toolId,
     {
@@ -181,6 +187,7 @@ export function registerWebSearchTool(
       inputSchema: {
         query: queryParam,
         numResults: numResultsParam,
+        num_results: numResultsAliasParam,
       },
       annotations: WEB_SEARCH_ANNOTATIONS,
     },
