@@ -731,6 +731,25 @@ describe("api/mcp handler", () => {
     expect(createMcpHandlerMock).not.toHaveBeenCalled();
   });
 
+  it("returns 401 for ?login even when the user agent matches the bypass prefix (#500)", async () => {
+    process.env.RATE_LIMIT_BYPASS = "opencode";
+    process.env.EXA_API_KEY_BYPASS = "bypass-key";
+
+    const { response, config } = await callHandleRequest(
+      new Request("https://mcp.exa.ai/mcp?login", {
+        headers: {
+          "user-agent": "opencode/1.0",
+        },
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("WWW-Authenticate")).toContain("resource_metadata=");
+    expect(config).toBeUndefined();
+    expect(createMcpHandlerMock).not.toHaveBeenCalled();
+    expect(initializeMcpServerMock).not.toHaveBeenCalled();
+  });
+
   it("does not force OAuth when login=false so free-tier remains available", async () => {
     const { response, config } = await callHandleRequest(
       new Request("https://mcp.exa.ai/mcp?login=false&tools=web_search_exa"),

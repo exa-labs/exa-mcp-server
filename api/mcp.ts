@@ -715,10 +715,13 @@ async function processRequest(
     (loginParam === "" || ["1", "true", "yes"].includes(loginParam.toLowerCase()));
 
   // Gate: require auth for the dedicated /mcp/oauth endpoint, ?login opt-in,
-  // matching user agents, or plugin clients (unless bypassed).
+  // matching user agents, or plugin clients (unless bypassed). An explicit
+  // ?login opt-in takes precedence over the user-agent bypass: the client is
+  // asking for the OAuth challenge, so it must not be silently served
+  // anonymously just because its user agent matches the bypass prefix.
   const requireOAuth = options?.forceOAuth || userAgentMatchesOAuth || isPluginClient || wantsLogin;
   const resourcePath = options?.resourcePath ?? "mcp";
-  if (!bypassRateLimit && requireOAuth && !hasAuth(request)) {
+  if ((!bypassRateLimit || wantsLogin) && requireOAuth && !hasAuth(request)) {
     return create401Response("missing", resourcePath);
   }
 
