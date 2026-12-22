@@ -29,3 +29,21 @@ jobs:
 
       - name: Run CI
         run: npm run ci
+
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          enable-cache: false
+
+      - name: Exercise the packed CLI with one opt-in tool
+        timeout-minutes: 3
+        env:
+          ENABLED_TOOLS: web_search_advanced_exa
+        run: |
+          dir=$(mktemp -d)
+          npm pack --ignore-scripts --silent --pack-destination "$dir"
+          tar -xzf "$dir"/*.tgz -C "$dir"
+          # Run the bin outside the checkout, without the project's node_modules.
+          cd "$dir/package"
+          bin=$(node -p "require('./package.json').bin['exa-mcp-server']")
+          uvx --python 3.12 mcp-statecheck@0.2.0 check --output "$RUNNER_TEMP/exa.json" --stdio -- "./$bin"
+          jq -e '[.normalized_events[].payload.tools[]?.name] == ["web_search_advanced_exa"]' "$RUNNER_TEMP/exa.json"
