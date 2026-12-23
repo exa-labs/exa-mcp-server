@@ -43,6 +43,7 @@ describe("validation helpers", () => {
       ["coerces float string", "3.14", 3.14],
       ["coerces long float string", "3.141592653589793", 3.141592653589793],
       ["zero", 0, 0],
+      ["zero string", "0", 0],
       ["negative", -5, -5],
       ["coerces negative string", "-5", -5],
     ])("accepts %s", (_, input, expected) => {
@@ -55,6 +56,11 @@ describe("validation helpers", () => {
       ["non-numeric string", "ten"],
       ["object", { foo: 1 }],
       ["array", [1, 2]],
+      ["empty array", []],
+      ["single number array", [1]],
+      ["single string array", ["2"]],
+      ["boolean true", true],
+      ["boolean false", false],
     ])("falls back to undefined on %s", (_, input) => {
       const parsed = schema.safeParse(input);
       expect(parsed.success).toBe(true);
@@ -91,6 +97,11 @@ describe("validation helpers", () => {
       ["zero (silently drops to undefined)", 0],
       ["negative (silently drops to undefined)", -3],
       ["non-numeric string", "five"],
+      ["empty array", []],
+      ["single number array", [1]],
+      ["single string array", ["2"]],
+      ["boolean true", true],
+      ["boolean false", false],
       ["null", null],
       ["empty string", ""],
     ])("%s -> undefined", (_, input) => {

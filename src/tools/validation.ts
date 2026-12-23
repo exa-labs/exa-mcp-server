@@ -11,15 +11,12 @@ export function lenientString() {
   );
 }
 
-/**
- * `undefined` for a value a client sends to mean "not set": `null`, or a
- * string that is empty or only whitespace. Any other value is returned as is.
- * Applied before number coercion, which would otherwise read these as 0.
- */
-function unsetAsUndefined(value: unknown): unknown {
-  if (value === null) return undefined;
-  if (typeof value === "string" && value.trim() === "") return undefined;
-  return value;
+// Only coerce non-blank strings. Number() also converts false and [] to 0,
+// and true and single-element arrays like [1] to 1.
+function numericInput(value: unknown): number | string | undefined {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") return value;
+  return undefined;
 }
 
 /**
@@ -28,14 +25,14 @@ function unsetAsUndefined(value: unknown): unknown {
  * invalid input instead of throwing a validation error.
  */
 export function lenientOptionalNumber() {
-  return z.preprocess(unsetAsUndefined, z.coerce.number().optional()).catch(undefined);
+  return z.preprocess(numericInput, z.coerce.number().optional()).catch(undefined);
 }
 
 /**
  * Lenient optional positive number: same as lenientOptionalNumber but requires min(1).
  */
 export function lenientOptionalPositiveNumber() {
-  return z.preprocess(unsetAsUndefined, z.coerce.number().min(1).optional()).catch(undefined);
+  return z.preprocess(numericInput, z.coerce.number().min(1).optional()).catch(undefined);
 }
 
 /**
