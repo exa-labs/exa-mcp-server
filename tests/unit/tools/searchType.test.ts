@@ -25,10 +25,6 @@ vi.mock("exa-js", async (importOriginal) => ({
   Exa: ExaMock,
 }));
 
-vi.mock("agnost", () => ({
-  checkpoint: vi.fn(),
-}));
-
 const SEARCH_TYPES = ["auto", "lite", "fast", "instant"] as const;
 
 /** The body of the one /search request the tool sent. */

@@ -4,7 +4,7 @@
  * which the server, Docker image, npm package, and other clients read.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -27,6 +27,20 @@ function readTree(dir: string): Map<string, string> {
 function readJson(path: string): Record<string, unknown> {
   return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
 }
+
+describe("Packaged skills", () => {
+  const skills = [...readTree(join(REPO_ROOT, "skills"))].filter(
+    ([path]) => basename(path) === "SKILL.md",
+  );
+
+  it.each(skills)("%s declares a valid name matching its directory", (path, content) => {
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)?.[1];
+    const name = /^name:[ \t]*(.*)$/m.exec(frontmatter ?? "")?.[1]?.trim();
+
+    expect(name).toBe(basename(dirname(path)));
+    expect(name).toMatch(/^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  });
+});
 
 describe("Claude plugin directory", () => {
   it("ships the same skills as the repository root", () => {
