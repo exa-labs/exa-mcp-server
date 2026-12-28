@@ -233,6 +233,32 @@ describe("web_search_advanced_exa decisions", () => {
     expect(text).toContain("funding_stage: refused — the results do not cover this question");
   });
 
+  it("renders a low noul probability as no with its complementary probability", async () => {
+    const tool = await registerAdvancedTool();
+    requestMock.mockResolvedValue({
+      ...searchResponse,
+      decisions: { answers: { expanding_sales: { type: "noul", noul: 0.2, confidence: 0.8 } } },
+    });
+
+    const result = await tool.handler({ query: "ACME Payments funding", decisions });
+
+    const text = (result as any).content[0].text as string;
+    expect(text).toContain("expanding_sales: no, probability 0.8, confidence 0.8");
+  });
+
+  it("renders a tied noul probability as uncertain", async () => {
+    const tool = await registerAdvancedTool();
+    requestMock.mockResolvedValue({
+      ...searchResponse,
+      decisions: { answers: { expanding_sales: { type: "noul", noul: 0.5 } } },
+    });
+
+    const result = await tool.handler({ query: "ACME Payments funding", decisions });
+
+    const text = (result as any).content[0].text as string;
+    expect(text).toContain("expanding_sales: uncertain, probability 0.5");
+  });
+
   it("accepts a valid decisions request", () => {
     expect(decisionsSchema.safeParse(decisions).success).toBe(true);
   });

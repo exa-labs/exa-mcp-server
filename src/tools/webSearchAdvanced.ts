@@ -286,10 +286,20 @@ function formatDecisionAnswer(answer: Record<string, unknown>): string {
     return "refused — the results do not cover this question";
   }
   if (answer.type === "noul") {
-    const probability = formatProbability(answer.noul);
-    return probability === undefined
-      ? "no answer"
-      : `yes, probability ${probability}${formatConfidence(answer)}`;
+    if (
+      typeof answer.noul !== "number" ||
+      !Number.isFinite(answer.noul) ||
+      answer.noul < 0 ||
+      answer.noul > 1
+    ) {
+      return "no answer";
+    }
+    if (answer.noul === 0.5) {
+      return `uncertain, probability 0.5${formatConfidence(answer)}`;
+    }
+    const isYes = answer.noul > 0.5;
+    const probability = isYes ? answer.noul : 1 - answer.noul;
+    return `${isYes ? "yes" : "no"}, probability ${formatProbability(probability)}${formatConfidence(answer)}`;
   }
   if (answer.type === "choice") {
     if (typeof answer.choice !== "string") {
