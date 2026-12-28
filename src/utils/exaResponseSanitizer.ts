@@ -285,6 +285,109 @@ export function sanitizeSearchResult(value: unknown): Record<string, unknown> | 
   return sanitized;
 }
 
+function sanitizeProbabilities(value: unknown): Record<string, number> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const probabilities: Record<string, number> = {};
+  for (const [key, probability] of Object.entries(value)) {
+    if (typeof probability === "number") {
+      probabilities[key] = probability;
+    }
+  }
+
+  return Object.keys(probabilities).length > 0 ? probabilities : undefined;
+}
+
+function sanitizeLegend(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  const legend: Record<string, string> = {};
+  for (const [level, label] of Object.entries(value)) {
+    if (typeof label === "string") {
+      legend[level] = label;
+    }
+  }
+
+  return Object.keys(legend).length > 0 ? legend : undefined;
+}
+
+/**
+ * One `decisions.answers` entry: the fields its `type` carries, nothing
+ * else. A refusal is just `{ type: "refusal" }`. An answer shape this server
+ * does not know yet is kept whole, minus sensitive keys, so a new answer
+ * type still reaches the model instead of vanishing.
+ */
+function sanitizeDecisionAnswer(value: unknown): Record<string, unknown> | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const { type } = value;
+  if (typeof type !== "string") {
+    return null;
+  }
+
+  if (type !== "noul" && type !== "choice" && type !== "score" && type !== "refusal") {
+    return stripSensitiveKeys(value) as Record<string, unknown>;
+  }
+
+  const answer: Record<string, unknown> = { type };
+  if (type === "refusal") {
+    return answer;
+  }
+
+  if (type === "noul" && typeof value.noul === "number") {
+    answer.noul = value.noul;
+  }
+
+  if (type === "choice" && typeof value.choice === "string") {
+    answer.choice = value.choice;
+  }
+
+  if (type === "score" && typeof value.score === "number") {
+    answer.score = value.score;
+  }
+
+  if (type === "score") {
+    const legend = sanitizeLegend(value.legend);
+    if (legend) {
+      answer.legend = legend;
+    }
+  }
+
+  const probabilities = sanitizeProbabilities(value.probabilities);
+  if (probabilities) {
+    answer.probabilities = probabilities;
+  }
+
+  if (typeof value.confidence === "number") {
+    answer.confidence = value.confidence;
+  }
+
+  return answer;
+}
+
+/** The `decisions` of a search response, without malformed answers. */
+function sanitizeDecisions(value: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(value) || !isRecord(value.answers)) {
+    return undefined;
+  }
+
+  const answers: Record<string, unknown> = {};
+  for (const [name, answer] of Object.entries(value.answers)) {
+    const sanitized = sanitizeDecisionAnswer(answer);
+    if (sanitized) {
+      answers[name] = sanitized;
+    }
+  }
+
+  return Object.keys(answers).length > 0 ? { answers } : undefined;
+}
+
 function sanitizeSearchResults(value: unknown): Record<string, unknown>[] | undefined {
   if (!Array.isArray(value)) {
     return undefined;
@@ -337,6 +440,11 @@ function sanitizeTopLevelResponse(value: unknown): Record<string, unknown> {
   const results = sanitizeSearchResults(value.results);
   if (results) {
     sanitized.results = results;
+  }
+
+  const decisions = sanitizeDecisions(value.decisions);
+  if (decisions) {
+    sanitized.decisions = decisions;
   }
 
   if (typeof value.searchTime === "number") {
