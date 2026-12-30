@@ -60,7 +60,7 @@ describe("registerWebFetchTool", () => {
       content: [
         {
           type: "text",
-          _meta: { searchTime: 0.24 },
+          _meta: { searchTime: 0.24, costDollars: contentsResponse.costDollars },
         },
       ],
     });

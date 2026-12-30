@@ -67,7 +67,7 @@ describe("registerWebSearchTool", () => {
       content: [
         {
           type: "text",
-          _meta: { searchTime: 0.42 },
+          _meta: { searchTime: 0.42, costDollars: searchResponse.costDollars },
         },
       ],
     });

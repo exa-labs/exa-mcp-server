@@ -153,6 +153,7 @@ export function registerWebSearchTool(
             text: formattedResults,
             _meta: {
               searchTime: searchTime,
+              costDollars: sanitized.costDollars,
             },
           },
         ],
