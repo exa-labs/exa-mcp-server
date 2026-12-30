@@ -146,6 +146,7 @@ Returns: Clean text content and metadata from the page(s).`,
               text: formattedText,
               _meta: {
                 searchTime: searchTime,
+                costDollars: sanitized.costDollars,
               },
             },
           ],
