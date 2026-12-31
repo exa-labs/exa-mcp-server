@@ -557,6 +557,11 @@ function outcomeToToolContent(outcome: RunOutcome): ToolContent {
   const run = outcomePayload(outcome);
   const id = validRunId(run.id) ?? validRunId(outcome.runId);
   const stopReason = run.stopReason != null ? { stopReason: run.stopReason } : {};
+  // The API reports both on every run, and bills a cancelled one for what it used.
+  const billing = {
+    ...(run.usage != null ? { usage: run.usage } : {}),
+    ...(run.costDollars != null ? { costDollars: run.costDollars } : {}),
+  };
 
   switch (outcome.status) {
     case "completed":
@@ -568,8 +573,7 @@ function outcomeToToolContent(outcome: RunOutcome): ToolContent {
         outputReady: true,
         output: run.output ?? null,
         ...stopReason,
-        ...(run.usage != null ? { usage: run.usage } : {}),
-        ...(run.costDollars != null ? { costDollars: run.costDollars } : {}),
+        ...billing,
       });
     case "cancelled":
       if (id == null) return missingRunIdResult(outcome.status);
@@ -579,6 +583,7 @@ function outcomeToToolContent(outcome: RunOutcome): ToolContent {
         status: "cancelled",
         outputReady: false,
         ...stopReason,
+        ...billing,
       });
     case "failed": {
       if (id == null) return missingRunIdResult(outcome.status);
@@ -588,6 +593,7 @@ function outcomeToToolContent(outcome: RunOutcome): ToolContent {
         status: "failed",
         outputReady: false,
         ...stopReason,
+        ...billing,
         ...(run.error != null ? { error: run.error } : {}),
       });
       return {

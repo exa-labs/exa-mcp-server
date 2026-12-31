@@ -845,6 +845,31 @@ describe("agent_run tool", () => {
       expect(result.content[1].text).toContain("The Agent run failed");
     });
 
+    it.each(["failed", "cancelled"] as const)(
+      "reports what a %s run used and cost, streamed or resumed",
+      async (status) => {
+        const billing = { usage: { searches: 41 }, costDollars: { total: 7.35 } };
+        const run = completedRun({ status, output: null, ...billing });
+
+        const streamed = setup({
+          events: streamOf([
+            event("agent_run.created", { id: "agent_run_1" }),
+            event(`agent_run.${status}`, run),
+          ]),
+        });
+        expect(expectStructured(await streamed.invoke({ query: "test" }))).toMatchObject({
+          status,
+          ...billing,
+        });
+
+        const resumed = setup({ getRun: async () => run });
+        expect(expectStructured(await resumed.invoke({ runId: "agent_run_1" }))).toMatchObject({
+          status,
+          ...billing,
+        });
+      },
+    );
+
     it("falls back to a text-only error when the terminal payload has no usable ID", async () => {
       for (const id of [undefined, "", 42]) {
         const { invoke } = setup({
