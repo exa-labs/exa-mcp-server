@@ -4,6 +4,10 @@
   Exa MCP Server
 </h1>
 
+<p align="center">
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 <p align="center">Connect AI agents to Exa for web search, content fetching, and multi-step research.</p>
 
 <p align="center">
