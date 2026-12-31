@@ -22,6 +22,7 @@ import {
   type ToolId,
 } from "./toolRegistry.js";
 import { log } from "./utils/logger.js";
+import { attachValidationSchemas } from "./utils/validationSchemaError.js";
 import { loadAgentSkillContent } from "./utils/agentSkill.js";
 
 export interface McpConfig {
@@ -268,6 +269,8 @@ export function initializeMcpServer(server: any, config: McpConfig = {}) {
         }),
       );
     }
+
+    attachValidationSchemas(server);
 
     if (config.debug) {
       log("MCP server initialization complete");
