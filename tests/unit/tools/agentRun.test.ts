@@ -1,3 +1,4 @@
+import * as v8 from "node:v8";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { zodToJsonSchema } from "zod-to-json-schema";
@@ -212,6 +213,57 @@ describe("formatProgressMessage", () => {
 });
 
 describe("streamAgentRun", () => {
+  it.skipIf(typeof v8.queryObjects !== "function")(
+    "releases consumed events before the stream finishes",
+    async () => {
+      // Count only this stream's payloads, independent of process-wide heap noise.
+      class Payload {
+        [key: string]: unknown;
+        text = "searching";
+        callId = "same";
+      }
+      let retained = -1;
+      async function* traces(): AsyncGenerator<AgentEvent> {
+        yield event("agent_run.created", { id: "agent_run_1" });
+        for (let i = 0; i < 100; i++) {
+          yield { event: "agent_run.search_trace", data: new Payload() };
+        }
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        retained = v8.queryObjects(Payload, { format: "count" });
+        yield event("agent_run.completed", completedRun());
+      }
+
+      const outcome = await streamAgentRun({
+        client: { createStream: async () => traces(), getRun: vi.fn(), cancelRun: vi.fn() },
+        runInput: { query: "test", effort: "low" },
+      });
+      expect(outcome.status).toBe("completed");
+      expect(outcome.eventCount).toBe(102);
+      expect(retained).toBeGreaterThanOrEqual(0);
+      expect(retained).toBeLessThanOrEqual(2);
+    },
+  );
+
+  it("remembers an abort between reads and hands off the run", async () => {
+    const controller = new AbortController();
+    const cancelRun = vi.fn();
+    const outcome = await streamAgentRun({
+      client: {
+        createStream: async () =>
+          hangingStream([event("agent_run.created", { id: "agent_run_1" })]),
+        getRun: vi.fn(),
+        cancelRun,
+      },
+      runInput: { query: "test", effort: "low" },
+      signal: controller.signal,
+      onProgress: () => controller.abort(),
+      callWindowMs: 1000,
+    });
+    expect(outcome).toMatchObject({ status: "running", runId: "agent_run_1" });
+    expect(outcome.handoffReason).toBeUndefined();
+    expect(cancelRun).not.toHaveBeenCalled();
+  });
+
   it("does not start a paid run when the request is already aborted", async () => {
     const controller = new AbortController();
     controller.abort();

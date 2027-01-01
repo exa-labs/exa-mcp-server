@@ -225,22 +225,34 @@ export type RunOutcome = {
   handoffReason?: HandoffReason;
 };
 
-function createInterrupt(
-  signal: AbortSignal | undefined,
-  windowMs: number,
-): {
-  promise: Promise<Interrupt>;
-  cleanup: () => void;
-} {
-  let settled = false;
-  let resolveInterrupt: (reason: Interrupt) => void = () => {};
-  const promise = new Promise<Interrupt>((resolve) => {
-    resolveInterrupt = (reason) => {
-      if (settled) return;
-      settled = true;
-      resolve(reason);
-    };
-  });
+type WaitResult<T> = { kind: "value"; value: T } | { kind: "interrupt"; reason: Interrupt };
+
+function createInterrupt(signal: AbortSignal | undefined, windowMs: number) {
+  let reason: Interrupt | undefined;
+  let wake: ((reason: Interrupt) => void) | undefined;
+
+  const resolveInterrupt = (cause: Interrupt) => {
+    if (reason !== undefined) return;
+    reason = cause;
+    wake?.(cause);
+  };
+
+  // Reads are sequential. Racing each against one shared pending promise would
+  // retain every settled read (including its event) until the call ends.
+  async function race<T>(operation: Promise<T>): Promise<WaitResult<T>> {
+    const interrupted = new Promise<Interrupt>((resolve) => {
+      if (reason !== undefined) resolve(reason);
+      else wake = resolve;
+    });
+    try {
+      return await Promise.race([
+        operation.then((value) => ({ kind: "value" as const, value })),
+        interrupted.then((reason) => ({ kind: "interrupt" as const, reason })),
+      ]);
+    } finally {
+      wake = undefined;
+    }
+  }
 
   const onAbort = () => resolveInterrupt("client_aborted");
   const timer = setTimeout(() => resolveInterrupt("window_exceeded"), Math.max(windowMs, 1));
@@ -252,23 +264,13 @@ function createInterrupt(
   }
 
   return {
-    promise,
+    race,
     cleanup: () => {
-      settled = true;
+      wake = undefined;
       clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
     },
   };
-}
-
-async function raceWithInterrupt<T>(
-  operation: Promise<T>,
-  interrupted: Promise<Interrupt>,
-): Promise<{ kind: "value"; value: T } | { kind: "interrupt"; reason: Interrupt }> {
-  return Promise.race([
-    operation.then((value) => ({ kind: "value" as const, value })),
-    interrupted.then((reason) => ({ kind: "interrupt" as const, reason })),
-  ]);
 }
 
 async function completesWithin(
@@ -391,7 +393,7 @@ export async function streamAgentRun(params: {
 
   try {
     const streamPromise = params.client.createStream(params.runInput);
-    const created = await raceWithInterrupt(streamPromise, interrupt.promise);
+    const created = await interrupt.race(streamPromise);
 
     if (created.kind === "interrupt") {
       void streamPromise
@@ -403,7 +405,7 @@ export async function streamAgentRun(params: {
 
     iterator = created.value[Symbol.asyncIterator]();
     while (true) {
-      const next = await raceWithInterrupt(iterator.next(), interrupt.promise);
+      const next = await interrupt.race(iterator.next());
       if (next.kind === "interrupt") {
         if (next.reason === "client_aborted") return finish("client_aborted");
         return finish(runId == null ? "unrecoverable_stream" : "running", "stream_window_exceeded");
@@ -477,10 +479,7 @@ export async function pollAgentRun(params: {
 
   try {
     while (true) {
-      const fetched = await raceWithInterrupt(
-        params.client.getRun(params.runId),
-        interrupt.promise,
-      );
+      const fetched = await interrupt.race(params.client.getRun(params.runId));
       if (fetched.kind === "interrupt") {
         return finish(
           "running",
@@ -496,10 +495,7 @@ export async function pollAgentRun(params: {
         return finish(run.status as "completed" | "failed" | "cancelled");
       }
 
-      const waited = await raceWithInterrupt(
-        delay(params.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS),
-        interrupt.promise,
-      );
+      const waited = await interrupt.race(delay(params.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS));
       if (waited.kind === "interrupt") {
         return finish(
           "running",
