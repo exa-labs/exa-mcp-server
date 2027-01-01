@@ -84,8 +84,22 @@ Exa MCP works with most other clients, point them at `https://mcp.exa.ai/mcp`.
 | Zed | Add manually to `settings.json` under `context_servers` |
 | Warp | [Settings → Agents → MCP servers](warp://settings/mcp) |
 | v0 by Vercel | [Settings → MCP connections](https://v0.app/settings/mcp-connections) |
+| [Agent Foundation (a13n)](https://a13n.dev/integrations/#exa) | Built-in remote MCP preset (no auth required) |
 
 </details>
+
+### Agent Foundation (a13n)
+
+Exa is included as a built-in remote MCP preset (no auth required) in [Agent Foundation (a13n)](https://a13n.dev/integrations/#exa), or import this Harness UI MCP server definition:
+
+```yaml
+schema_version: "2"
+kind: mcp_server
+id: mcp-exa
+name: Exa
+transport:
+  url: https://mcp.exa.ai/mcp
+```
 
 ## Available Tools
 
